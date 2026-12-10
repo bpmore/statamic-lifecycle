@@ -63,7 +63,7 @@ it('is recorded with its action, and read back for the period to count from', fu
         ->and($rows[1]->action)->toBe(ActionType::Unpublish)
         ->and($rows[1]->due_at->format('Y-m-d'))->toBe('2026-08-01');
 
-    $notices = (new NoticesSent)->for(['story', 'other']);
+    $notices = (new NoticesSent)->for(['story' => 'alice', 'other' => 'bob']);
 
     expect($notices)->toHaveCount(2)
         ->and($notices[0])->toBeInstanceOf(Notice::class)
