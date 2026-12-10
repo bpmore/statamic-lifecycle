@@ -11,23 +11,26 @@ use Bpmore\StatamicLifecycle\Notifications\ReminderType;
 final class NoticesSent
 {
     /**
-     * @param  iterable<string>  $entryIds
+     * A previous owner's notice does not start the current owner's waiting period.
+     *
+     * @param  array<string, string>  $owners  current owner IDs keyed by entry ID
      * @return list<Notice>
      */
-    public function for(iterable $entryIds): array
+    public function for(array $owners): array
     {
-        $ids = array_values(array_unique(is_array($entryIds) ? $entryIds : iterator_to_array($entryIds, false)));
         $notices = [];
 
-        foreach (array_chunk($ids, 500) as $chunk) {
+        foreach (array_chunk($owners, 500, true) as $chunk) {
             $rows = Notification::query()
-                ->whereIn('entry_id', $chunk)
+                ->whereIn('entry_id', array_keys($chunk))
                 ->where('type', ReminderType::Notice->value)
                 ->whereNotNull('action')
                 ->get();
 
             foreach ($rows as $row) {
-                $notices[] = new Notice($row->entry_id, $row->action, $row->due_at, $row->sent_at);
+                if ($row->recipient === ($chunk[$row->entry_id] ?? null)) {
+                    $notices[] = new Notice($row->entry_id, $row->action, $row->due_at, $row->sent_at);
+                }
             }
         }
 

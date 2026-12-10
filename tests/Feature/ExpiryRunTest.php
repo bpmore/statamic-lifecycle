@@ -167,6 +167,30 @@ describe('a real run', function () {
         expect(Entry::find('old')->get('lifecycle_banner'))->toBeNull();
     });
 
+    it('waits the full notice period for a new owner in the same review cycle', function () {
+        Mail::fake();
+        config(['lifecycle.expiry.collections' => ['news' => ['banner' => true]]]);
+        User::make()->id('bob')->email('bob@example.edu')->save();
+        expiredEntry('old', owner: 'bob');
+        noticed('old', 'banner');
+
+        $this->artisan('lifecycle:expire')
+            ->expectsOutputToContain('Notified owners of 1 coming action.')
+            ->expectsOutputToContain('Took 0 actions')
+            ->assertExitCode(0);
+
+        Mail::assertSent(DigestMail::class, fn (DigestMail $mail): bool => $mail->hasTo('bob@example.edu'));
+        expect(Entry::find('old')->get('lifecycle_banner'))->toBeNull();
+
+        Carbon::setTestNow('2026-09-18 06:30:00');
+        $this->artisan('lifecycle:expire')->expectsOutputToContain('Took 0 actions')->assertExitCode(0);
+        Mail::assertSentCount(1);
+
+        Carbon::setTestNow('2026-09-19 06:30:00');
+        $this->artisan('lifecycle:expire')->expectsOutputToContain('Took 1 action')->assertExitCode(0);
+        expect(Entry::find('old')->get('lifecycle_banner'))->toBeTrue();
+    });
+
     it('sends notices past a muted preference, but not on a quiet day', function () {
         Mail::fake();
         config(['lifecycle.expiry.collections' => ['news' => ['banner' => true]]]);

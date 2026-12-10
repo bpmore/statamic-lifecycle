@@ -106,9 +106,11 @@ final class ExpiryPlanner
 
         $breaker = $this->breaker->check($nav->allowed, $this->collectionSizes($collections));
 
+        $allowedIds = array_map(fn (Candidate $candidate): string => $candidate->entryId, $breaker->allowed);
+        $owners = array_intersect_key($rows->pluck('owner_id', 'entry_id')->all(), array_fill_keys($allowedIds, true));
         $notice = $this->noticePeriod->check(
             $breaker->allowed,
-            $this->noticesSent->for(array_unique(array_map(fn (Candidate $c): string => $c->entryId, $breaker->allowed))),
+            $this->noticesSent->for($owners),
             $now,
         );
 
@@ -116,7 +118,6 @@ final class ExpiryPlanner
 
         // ---- Notices to send ------------------------------------------------
 
-        $owners = $rows->pluck('owner_id', 'entry_id');
         $notices = [];
 
         foreach ($notice->toNotify as $candidate) {
